@@ -15,7 +15,7 @@ import { SAMPLE_REQUESTS, MOCK_RESPONSE } from "./mockData";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 // Set to false once Varishkaa's backend is running!
-const USE_MOCK = true;
+const USE_MOCK = false;
 
 export default function App() {
   const [rawText, setRawText] = useState("");
