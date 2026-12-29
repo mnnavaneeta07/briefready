@@ -358,7 +358,7 @@ export default function App() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
-                      {result.requirements.map((req, idx) => (
+                      {result.requirements || []).map((req, idx) => (
                         <tr key={idx} className="hover:bg-slate-50">
                           <td className="px-6 py-4 font-medium text-slate-900">
                             {req.item}
@@ -411,7 +411,7 @@ export default function App() {
                   </div>
 
                   <ul className="space-y-3">
-                    {result.questions.map((q, idx) => (
+                    {result.questions || []).map((q, idx) => (
                       <li
                         key={idx}
                         className="flex items-start gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3 text-sm"
@@ -522,18 +522,31 @@ export default function App() {
                 >
                   <button
                     onClick={() => {
-                      setRawText(item.raw_text || "");
-                      setResult(item);
+                      setRawText(item.raw_text || item.title || item.summary || "");
+                      setResult({
+                        ...item,
+                        requirements: item.requirements || [],
+                        conflicts: item.conflicts || [],
+                        questions: item.questions || [],
+                      });
                       setBriefText(item.brief_markdown || "");
-                      setBriefId(item.id);
-                      setVersion(item.version || 1);
+                      setBriefId(item.id || item.brief_id || null);
+                      setVersion(item.version || item.latest_version || 1);
                       setError("");
                     }}
                     className="truncate text-left font-medium text-slate-700 hover:text-indigo-600"
                   >
-                    v{item.version || 1} —{" "}
-                    {(item.raw_text || "Untitled brief").slice(0, 26)}...
+                    v{item.version || item.latest_version || 1} —{" "}
+                    {(
+                      item.raw_text ||
+                      item.title ||
+                      item.summary ||
+                      item.preview ||
+                      "Saved brief"
+                    ).slice(0, 26)}
+                    ...
                   </button>
+                  
                   <button
                     onClick={() => handleDeleteHistory(item.id)}
                     title="Delete brief"
