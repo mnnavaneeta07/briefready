@@ -68,6 +68,17 @@ export async function fetchBriefs() {
   }
 }
 
+export async function fetchBriefById(id) {
+  const res = await fetch(`${API_URL}/briefs/${id}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(
+      extractErrorMessage(err, `Failed to load brief (${res.status}).`)
+    );
+  }
+  return res.json();
+}
+
 export async function deleteBrief(id) {
   try {
     const res = await fetch(`${API_URL}/briefs/${id}`, { method: "DELETE" });
