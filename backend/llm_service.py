@@ -1,7 +1,8 @@
 import json
 import os
+import time
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 from dotenv import load_dotenv
 from google import genai
@@ -42,6 +43,20 @@ def get_client() -> genai.Client:
     return _client
 
 
+def _call_with_retry(fn: Callable[[], Any], retries: int = 3, delay: float = 2.0) -> Any:
+    """Retry transient Gemini 503/UNAVAILABLE demand spikes automatically."""
+    for attempt in range(retries):
+        try:
+            return fn()
+        except Exception as exc:
+            err_msg = str(exc)
+            is_transient = "503" in err_msg or "UNAVAILABLE" in err_msg or "429" in err_msg
+            if is_transient and attempt < retries - 1:
+                time.sleep(delay * (attempt + 1))
+                continue
+            raise
+
+
 SYSTEM_PROMPT = """
 You are BriefReady, a strict project requirements analyst.
 Given a raw client request, extract:
@@ -75,15 +90,17 @@ def _parse_response(text: str) -> AnalyzeResponse:
 
 
 def extract_requirements(raw_text: str) -> AnalyzeResponse:
-    response = get_client().models.generate_content(
-        model=MODEL_NAME,
-        contents=f"Analyze this client request:\n\n{raw_text}",
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT,
-            response_mime_type="application/json",
-            response_schema=AnalyzeResponse,
-            temperature=0.1,
-        ),
+    response = _call_with_retry(
+        lambda: get_client().models.generate_content(
+            model=MODEL_NAME,
+            contents=f"Analyze this client request:\n\n{raw_text}",
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_PROMPT,
+                response_mime_type="application/json",
+                response_schema=AnalyzeResponse,
+                temperature=0.1,
+            ),
+        )
     )
     parsed = _parse_response(response.text)
     parsed.requirements = verify_evidence(raw_text, parsed.requirements)
@@ -104,15 +121,17 @@ def reanalyze_brief(
         f"Clarification answers:\n{json.dumps(normalized, ensure_ascii=False)}"
     )
 
-    response = get_client().models.generate_content(
-        model=MODEL_NAME,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=REANALYZE_SYSTEM_PROMPT,
-            response_mime_type="application/json",
-            response_schema=AnalyzeResponse,
-            temperature=0.1,
-        ),
+    response = _call_with_retry(
+        lambda: get_client().models.generate_content(
+            model=MODEL_NAME,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=REANALYZE_SYSTEM_PROMPT,
+                response_mime_type="application/json",
+                response_schema=AnalyzeResponse,
+                temperature=0.1,
+            ),
+        )
     )
     parsed = _parse_response(response.text)
     parsed.requirements = verify_evidence(combined_evidence, parsed.requirements, answers=normalized)
