@@ -92,15 +92,17 @@ export default function App() {
       }
       setResult(data);
       setBriefText(data.brief_markdown || "");
-      setBriefId(data.id || null);
+      setBriefId(data.brief_id|| data.id || null);
       setVersion(data.version || 1);
       setClientReplies("");
       if (!USE_MOCK) fetchBriefs().then(setHistory);
     } catch (err) {
       setError(
-        err.message ||
-          "Could not reach the analysis server. Please check if the backend is running."
-      );
+  typeof err?.message === "string" && err.message !== "[object Object]"
+    ? err.message
+    : "Could not reach the analysis server. Please check if the backend is running."
+);
+      
     } finally {
       stopTimer();
       setProgressStep("");
@@ -135,15 +137,16 @@ export default function App() {
       }
       setResult(data);
       setBriefText(data.brief_markdown || "");
-      setBriefId(data.id || briefId);
+      setBriefId(data.brief_id || data.id || briefId);
       setVersion(data.version || version + 1);
       setClientReplies("");
       if (!USE_MOCK) fetchBriefs().then(setHistory);
     } catch (err) {
       setError(
-        err.message ||
-          "Failed to re-analyze with client replies. Please try again."
-      );
+  typeof err?.message === "string" && err.message !== "[object Object]"
+    ? err.message
+    : "Failed to re-analyze with client replies. Please try again."
+);
     } finally {
       stopTimer();
       setProgressStep("");
