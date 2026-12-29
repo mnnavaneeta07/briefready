@@ -22,6 +22,7 @@ import {
   analyzeBrief,
   reanalyzeBrief,
   fetchBriefs,
+  fetchBriefById,
   deleteBrief,
 } from "./api";
 
@@ -45,7 +46,7 @@ export default function App() {
   const [copied, setCopied] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
 
-  // Improvement 2: Silent background /health warm-up ping + load saved briefs
+  // Silent background /health warm-up ping + load saved briefs
   useEffect(() => {
     if (!USE_MOCK) {
       wakeServer().then(setServerReady);
@@ -72,7 +73,7 @@ export default function App() {
   };
 
   async function handleAnalyze() {
-    if (loading) return; // Judge-proofing: block rapid double clicks
+    if (loading) return;
     if (!rawText.trim()) {
       setError("Please paste a client request or choose a sample first.");
       return;
@@ -92,17 +93,16 @@ export default function App() {
       }
       setResult(data);
       setBriefText(data.brief_markdown || "");
-      setBriefId(data.brief_id|| data.id || null);
+      setBriefId(data.brief_id || data.id || null);
       setVersion(data.version || 1);
       setClientReplies("");
       if (!USE_MOCK) fetchBriefs().then(setHistory);
     } catch (err) {
       setError(
-  typeof err?.message === "string" && err.message !== "[object Object]"
-    ? err.message
-    : "Could not reach the analysis server. Please check if the backend is running."
-);
-      
+        typeof err?.message === "string" && err.message !== "[object Object]"
+          ? err.message
+          : "Could not reach the analysis server. Please check if the backend is running."
+      );
     } finally {
       stopTimer();
       setProgressStep("");
@@ -110,7 +110,7 @@ export default function App() {
     }
   }
 
-  // Improvement 1: Clarification loop re-analysis (v1 -> v2)
+  // Clarification loop re-analysis (v1 -> v2)
   async function handleReanalyze() {
     if (loading) return;
     if (!clientReplies.trim()) {
@@ -143,10 +143,10 @@ export default function App() {
       if (!USE_MOCK) fetchBriefs().then(setHistory);
     } catch (err) {
       setError(
-  typeof err?.message === "string" && err.message !== "[object Object]"
-    ? err.message
-    : "Failed to re-analyze with client replies. Please try again."
-);
+        typeof err?.message === "string" && err.message !== "[object Object]"
+          ? err.message
+          : "Failed to re-analyze with client replies. Please try again."
+      );
     } finally {
       stopTimer();
       setProgressStep("");
@@ -182,6 +182,28 @@ export default function App() {
 
   function handleExportPDF() {
     window.print();
+  }
+
+  async function handleSelectBrief(item) {
+    const id = item.id || item.brief_id;
+    setError("");
+    try {
+      const full = await fetchBriefById(id);
+      const analysis = full.analysis || full.result || full;
+      setRawText(full.raw_text || full.original_text || item.raw_text || "");
+      setResult({
+        ...analysis,
+        requirements: analysis.requirements || [],
+        conflicts: analysis.conflicts || [],
+        questions: analysis.questions || [],
+      });
+      setBriefText(analysis.brief_markdown || full.brief_markdown || "");
+      setBriefId(full.brief_id || full.id || id);
+      setVersion(full.version || full.latest_version || item.version || 1);
+      setClientReplies("");
+    } catch (err) {
+      setError(err?.message || "Could not load that saved brief.");
+    }
   }
 
   async function handleDeleteHistory(id) {
@@ -315,7 +337,7 @@ export default function App() {
           {/* Results */}
           {result && (
             <div className="space-y-6">
-              {/* Print Header (only visible when exporting PDF) */}
+              {/* Print Header */}
               <div className="hidden print:block">
                 <h1 className="text-2xl font-bold">BriefReady Project Brief (v{version})</h1>
                 <p className="text-xs text-slate-500">
@@ -330,7 +352,7 @@ export default function App() {
                     <AlertTriangle className="h-4 w-4" /> Potential Conflicts Detected
                   </h2>
                   <ul className="list-inside list-disc space-y-1 text-sm text-amber-800">
-                    {result.conflicts.map((c, idx) => (
+                    {(result.conflicts || []).map((c, idx) => (
                       <li key={idx}>{c}</li>
                     ))}
                   </ul>
@@ -358,7 +380,7 @@ export default function App() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
-                      {result.requirements || []).map((req, idx) => (
+                      {(result.requirements || []).map((req, idx) => (
                         <tr key={idx} className="hover:bg-slate-50">
                           <td className="px-6 py-4 font-medium text-slate-900">
                             {req.item}
@@ -411,7 +433,7 @@ export default function App() {
                   </div>
 
                   <ul className="space-y-3">
-                    {result.questions || []).map((q, idx) => (
+                    {(result.questions || []).map((q, idx) => (
                       <li
                         key={idx}
                         className="flex items-start gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3 text-sm"
@@ -430,7 +452,7 @@ export default function App() {
                     ))}
                   </ul>
 
-                  {/* Improvement 1: Clarification Loop */}
+                  {/* Clarification Loop */}
                   <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4 print:hidden">
                     <div className="mb-2 flex items-center justify-between">
                       <label className="text-xs font-semibold text-slate-800">
@@ -503,7 +525,7 @@ export default function App() {
           )}
         </div>
 
-        {/* Improvement 3: Saved Briefs History Sidebar */}
+        {/* Saved Briefs History Sidebar */}
         <aside className="h-fit rounded-xl border border-slate-200 bg-white p-4 shadow-sm print:hidden">
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-800">
             <History className="h-4 w-4 text-indigo-600" />
@@ -517,23 +539,11 @@ export default function App() {
             <ul className="space-y-2">
               {history.map((item) => (
                 <li
-                  key={item.id}
+                  key={item.id || item.brief_id}
                   className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 p-2.5 text-xs hover:bg-slate-50"
                 >
                   <button
-                    onClick={() => {
-                      setRawText(item.raw_text || item.title || item.summary || "");
-                      setResult({
-                        ...item,
-                        requirements: item.requirements || [],
-                        conflicts: item.conflicts || [],
-                        questions: item.questions || [],
-                      });
-                      setBriefText(item.brief_markdown || "");
-                      setBriefId(item.id || item.brief_id || null);
-                      setVersion(item.version || item.latest_version || 1);
-                      setError("");
-                    }}
+                    onClick={() => handleSelectBrief(item)}
                     className="truncate text-left font-medium text-slate-700 hover:text-indigo-600"
                   >
                     v{item.version || item.latest_version || 1} —{" "}
@@ -546,9 +556,8 @@ export default function App() {
                     ).slice(0, 26)}
                     ...
                   </button>
-                  
                   <button
-                    onClick={() => handleDeleteHistory(item.id)}
+                    onClick={() => handleDeleteHistory(item.id || item.brief_id)}
                     title="Delete brief"
                     className="shrink-0 text-slate-400 hover:text-rose-600"
                   >
