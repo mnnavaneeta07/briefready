@@ -183,14 +183,25 @@ export default function App() {
   function handleExportPDF() {
     window.print();
   }
-
   async function handleSelectBrief(item) {
     const id = item.id || item.brief_id;
     setError("");
     try {
       const full = await fetchBriefById(id);
-      const analysis = full.analysis || full.result || full;
-      setRawText(full.raw_text || full.original_text || item.raw_text || "");
+      const analysis =
+        full.latest_analysis ||
+        full.analysis ||
+        full.result ||
+        full.versions?.[full.versions.length - 1]?.analysis ||
+        full;
+
+      setRawText(
+        full.original_brief ||
+          full.raw_text ||
+          full.original_text ||
+          item.raw_text ||
+          ""
+      );
       setResult({
         ...analysis,
         requirements: analysis.requirements || [],
@@ -198,13 +209,16 @@ export default function App() {
         questions: analysis.questions || [],
       });
       setBriefText(analysis.brief_markdown || full.brief_markdown || "");
-      setBriefId(full.brief_id || full.id || id);
-      setVersion(full.version || full.latest_version || item.version || 1);
+      setBriefId(analysis.brief_id || full.id || id);
+      setVersion(
+        analysis.version || full.latest_version || item.version || 1
+      );
       setClientReplies("");
     } catch (err) {
       setError(err?.message || "Could not load that saved brief.");
     }
   }
+  
 
   async function handleDeleteHistory(id) {
     const ok = await deleteBrief(id);
