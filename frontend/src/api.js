@@ -42,7 +42,10 @@ export async function reanalyzeBrief({ briefId, originalText, clientReplies, ver
     body: JSON.stringify({
       brief_id: briefId,
       raw_text: originalText,
-      answers: clientReplies,
+      answers:
+        typeof clientReplies === "string"
+          ? { client_reply: clientReplies }
+          : clientReplies,
       version,
     }),
   });
